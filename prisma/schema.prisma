@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid())
+  username      String   @unique
+  password_hash String
+  role          String   // Admin, HR, Processor, Action Officer
+  agency_id     String?
+  agency        Agency?  @relation(fields: [agency_id], references: [id])
+  auditLogs     AuditLog[]
+}
+
+model Agency {
+  id          String   @id @default(uuid())
+  agency_name String
+  users       User[]
+  plantillas  PlantillaPosition[]
+}
+
+model PlantillaPosition {
+  id             String   @id @default(uuid())
+  agency_id      String
+  item_number    String   @unique
+  position_title String
+  salary_grade   Int
+  division       String
+  incumbent_name String?
+  status         String   // Vacant, Filled
+  agency         Agency   @relation(fields: [agency_id], references: [id])
+  appointments   Appointment[]
+}
+
+model Appointment {
+  id               String   @id @default(uuid())
+  applicant_name   String
+  plantilla_id     String
+  appointment_type String   // Original, Promotion, Transfer, Reemployment, Reappointment, Renewal
+  status           String   // Pending, Valid, For Compliance, Invalid
+  created_at       DateTime @default(now())
+  plantilla        PlantillaPosition @relation(fields: [plantilla_id], references: [id])
+  documents        Document[]
+  validationResult ValidationResult?
+}
+
+model Document {
+  id             String   @id @default(uuid())
+  appointment_id String
+  document_type  String   // PDS, Appointment Form, Eligibility, Diploma, TOR, Training Certificates
+  file_path      String
+  hash_value     String?
+  uploaded_at    DateTime @default(now())
+  appointment    Appointment @relation(fields: [appointment_id], references: [id])
+}
+
+model ChecklistRequirement {
+  id               String   @id @default(uuid())
+  appointment_type String
+  document_type    String
+  required         Boolean  @default(true)
+}
+
+model QualificationStandard {
+  id                   String   @id @default(uuid())
+  position_title       String   @unique
+  education_required   String
+  experience_required  String
+  training_required    String
+  eligibility_required String
+}
+
+model PolicyRule {
+  id               String   @id @default(uuid())
+  rule_name        String
+  condition        String
+  required_action  String
+}
+
+model ValidationResult {
+  id                   String   @id @default(uuid())
+  appointment_id       String   @unique
+  checklist_status     String
+  qualification_status String
+  policy_status        String
+  overall_status       String
+  remarks              String?
+  appointment          Appointment @relation(fields: [appointment_id], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  user_id    String
+  action     String
+  timestamp  DateTime @default(now())
+  ip_address String?
+  user       User     @relation(fields: [user_id], references: [id])
+}
